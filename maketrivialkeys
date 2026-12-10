@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+#
+# SPDX-License-Identifier: 0BSD
+# Part of badkeys: https://badkeys.info/
+#
+# Generates private keys with trivial values (e.g., small values) for
+# https://github.com/badkeys/trivialkeys
+
+import argparse
+import os
+import pathlib
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+
+MAX = 255
+curves = [ec.SECP256R1, ec.SECP384R1, ec.SECP521R1]
+
+ap = argparse.ArgumentParser()
+ap.add_argument("-o", "--outdir", default="keys/")
+args = ap.parse_args()
+
+smalldir = os.path.join(args.outdir, "small")
+os.makedirs(smalldir)
+
+# Generate ECDSA keys with small private d value
+for curve in curves:
+    cname = curve.__name__.lower().replace("sec", "").replace("r1", "")
+    cdir = os.path.join(smalldir, cname)
+    os.mkdir(cdir)
+    for privd in range(1, MAX):
+        ekey = ec.derive_private_key(privd, curve())
+        pem = ekey.private_bytes(serialization.Encoding.PEM,
+                                 serialization.PrivateFormat.TraditionalOpenSSL,
+                                 serialization.NoEncryption())
+
+        pathlib.Path(f"{cdir}/{privd}.key").write_bytes(pem)
